@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+
+# Django
+db.sqlite3
+*.log
+media/building_images/*
+!media/building_images/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ML Model (large file — use Git LFS or download separately)
+ml_model/*.pth
+
+# Augmented dataset (regenerable)
+test_dataset/*/aug_*
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Environment variables
+.env
+*.env

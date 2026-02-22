@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏗️ Building Detector — تشخیص نوع ساختمان</title>
+    <style>
+        /* ===== فونت و پایه ===== */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            color: #e0e0e0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 40px 20px;
+        }
+
+        /* ===== کارت اصلی ===== */
+        .container {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #888;
+            font-size: 0.9rem;
+            margin-bottom: 30px;
+        }
+
+        /* ===== ناحیه آپلود ===== */
+        .upload-zone {
+            border: 2px dashed rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            padding: 50px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-zone:hover,
+        .upload-zone.dragover {
+            border-color: #3a7bd5;
+            background: rgba(58, 123, 213, 0.08);
+        }
+
+        .upload-zone .icon { font-size: 3rem; margin-bottom: 12px; }
+        .upload-zone .text { font-size: 1rem; color: #aaa; }
+        .upload-zone .hint { font-size: 0.8rem; color: #666; margin-top: 8px; }
+
+        .upload-zone input[type="file"] {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        /* ===== پیش‌نمایش تصویر ===== */
+        .preview-section {
+            margin-top: 20px;
+            text-align: center;
+            display: none;
+        }
+
+        .preview-section.visible { display: block; }
+
+        .preview-img {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 12px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 16px;
+        }
+
+        .file-info {
+            font-size: 0.85rem;
+            color: #888;
+            margin-bottom: 16px;
+        }
+
+        /* ===== دکمه آپلود ===== */
+        .btn-analyze {
+            width: 100%;
+            padding: 14px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #3a7bd5, #00d2ff);
+            color: white;
+            transition: all 0.3s ease;
+            display: none;
+        }
+
+        .btn-analyze.visible { display: block; }
+        .btn-analyze:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(58, 123, 213, 0.4); }
+        .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* ===== لودینگ ===== */
+        .loading {
+            text-align: center;
+            padding: 30px;
+            display: none;
+        }
+
+        .loading.visible { display: block; }
+
+        .spinner {
+            width: 50px; height: 50px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-top: 4px solid #3a7bd5;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading .text { color: #aaa; font-size: 0.95rem; }
+
+        /* ===== نتیجه ===== */
+        .result-section {
+            margin-top: 24px;
+            display: none;
+        }
+
+        .result-section.visible { display: block; }
+
+        .result-card {
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 14px;
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .result-header {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #00d2ff;
+            text-align: center;
+        }
+
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .result-item:last-child { border-bottom: none; }
+
+        .result-label { color: #aaa; font-size: 0.9rem; }
+        .result-value { font-weight: bold; font-size: 1rem; }
+
+        .result-value.class-name {
+            background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 1.2rem;
+        }
+
+        /* ===== نوار احتمال ===== */
+        .prob-bars { margin-top: 20px; }
+
+        .prob-bar-item {
+            margin-bottom: 12px;
+        }
+
+        .prob-bar-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            margin-bottom: 4px;
+        }
+
+        .prob-bar-track {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .prob-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1s ease;
+            background: linear-gradient(90deg, #3a7bd5, #00d2ff);
+        }
+
+        .prob-bar-fill.top {
+            background: linear-gradient(90deg, #00b894, #00cec9);
+        }
+
+        /* ===== دکمه تلاش مجدد ===== */
+        .btn-retry {
+            width: 100%;
+            padding: 12px;
+            margin-top: 20px;
+            font-size: 1rem;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            cursor: pointer;
+            background: transparent;
+            color: #aaa;
+            transition: all 0.3s ease;
+        }
+
+        .btn-retry:hover {
+            border-color: #3a7bd5;
+            color: white;
+        }
+
+        /* ===== ارور ===== */
+        .error-msg {
+            margin-top: 16px;
+            padding: 14px;
+            background: rgba(255, 71, 87, 0.15);
+            border: 1px solid rgba(255, 71, 87, 0.3);
+            border-radius: 10px;
+            color: #ff6b81;
+            text-align: center;
+            display: none;
+        }
+
+        .error-msg.visible { display: block; }
+
+        /* ===== نام کلاس فارسی ===== */
+        .class-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+
+        .class-badge.historic { background: rgba(255, 165, 0, 0.2); color: #ffa500; }
+        .class-badge.modern   { background: rgba(0, 210, 255, 0.2); color: #00d2ff; }
+        .class-badge.residential { background: rgba(0, 184, 148, 0.2); color: #00b894; }
+
+        /* ===== فوتر ===== */
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            font-size: 0.75rem;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- هدر -->
+    <h1>🏗️ Building Detector</h1>
+    <p class="subtitle">تشخیص هوشمند نوع ساختمان با یادگیری عمیق (ResNet18)</p>
+
+    <!-- ناحیه آپلود -->
+    <div class="upload-zone" id="uploadZone">
+        <div class="icon">📷</div>
+        <div class="text">تصویر ساختمان رو اینجا بنداز</div>
+        <div class="hint">یا کلیک کن برای انتخاب فایل (JPG, PNG — حداکثر 10MB)</div>
+        <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp">
+    </div>
+
+    <!-- پیش‌نمایش -->
+    <div class="preview-section" id="previewSection">
+        <img class="preview-img" id="previewImg" alt="پیش‌نمایش">
+        <div class="file-info" id="fileInfo"></div>
+    </div>
+
+    <!-- دکمه آنالیز -->
+    <button class="btn-analyze" id="btnAnalyze" onclick="analyzeImage()">
+        🔍 آنالیز تصویر
+    </button>
+
+    <!-- لودینگ -->
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <div class="text" id="loadingText">در حال پردازش با هوش مصنوعی...</div>
+    </div>
+
+    <!-- ارور -->
+    <div class="error-msg" id="errorMsg"></div>
+
+    <!-- نتیجه -->
+    <div class="result-section" id="resultSection">
+        <div class="result-card">
+            <div class="result-header">✅ نتیجه تحلیل</div>
+
+            <div class="result-item">
+                <span class="result-label">نوع ساختمان</span>
+                <span id="resultClass"></span>
+            </div>
+
+            <div class="result-item">
+                <span class="result-label">درصد اطمینان</span>
+                <span class="result-value" id="resultConfidence"></span>
+            </div>
+
+            <div class="result-item">
+                <span class="result-label">زمان پردازش</span>
+                <span class="result-value" id="resultTime"></span>
+            </div>
+
+            <!-- نوار احتمالات -->
+            <div class="prob-bars" id="probBars"></div>
+        </div>
+
+        <button class="btn-retry" onclick="resetUI()">🔄 تصویر جدید</button>
+    </div>
+
+    <div class="footer">
+        Django + Celery + Redis + ResNet18 | Building Detector Portfolio Project
+    </div>
+</div>
+
+<script>
+    // ===== تنظیمات =====
+    const API_BASE = '';  // خالی = همین سرور Django
+    const CSRF_TOKEN = '{{ csrf_token }}';  // Django خودش تولید می‌کنه
+    const CLASS_NAMES_FA = {
+        'historic_building': '🏛️ ساختمان تاریخی',
+        'modern_office':     '🏢 اداری مدرن',
+        'residential_tower': '🏗️ برج مسکونی',
+    };
+    const CLASS_CSS = {
+        'historic_building': 'historic',
+        'modern_office': 'modern',
+        'residential_tower': 'residential',
+    };
+
+    // ===== المان‌ها =====
+    const uploadZone    = document.getElementById('uploadZone');
+    const fileInput     = document.getElementById('fileInput');
+    const previewSection= document.getElementById('previewSection');
+    const previewImg    = document.getElementById('previewImg');
+    const fileInfo      = document.getElementById('fileInfo');
+    const btnAnalyze    = document.getElementById('btnAnalyze');
+    const loading       = document.getElementById('loading');
+    const loadingText   = document.getElementById('loadingText');
+    const errorMsg      = document.getElementById('errorMsg');
+    const resultSection = document.getElementById('resultSection');
+
+    let selectedFile = null;
+
+    // ===== Drag & Drop =====
+    uploadZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadZone.classList.add('dragover');
+    });
+
+    uploadZone.addEventListener('dragleave', () => {
+        uploadZone.classList.remove('dragover');
+    });
+
+    uploadZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadZone.classList.remove('dragover');
+        if (e.dataTransfer.files.length > 0) {
+            handleFile(e.dataTransfer.files[0]);
+        }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            handleFile(e.target.files[0]);
+        }
+    });
+
+    // ===== انتخاب فایل =====
+    function handleFile(file) {
+        // بررسی فرمت
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+            showError('فقط فرمت‌های JPG، PNG و WebP مجاز هستند');
+            return;
+        }
+        // بررسی حجم (10MB)
+        if (file.size > 10 * 1024 * 1024) {
+            showError('حجم تصویر نباید بیشتر از 10 مگابایت باشد');
+            return;
+        }
+
+        selectedFile = file;
+        hideError();
+
+        // پیش‌نمایش
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            previewImg.src = e.target.result;
+            previewSection.classList.add('visible');
+        };
+        reader.readAsDataURL(file);
+
+        // اطلاعات فایل
+        const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+        fileInfo.textContent = `${file.name} — ${sizeMB} MB`;
+
+        // نشون دادن دکمه
+        btnAnalyze.classList.add('visible');
+        resultSection.classList.remove('visible');
+    }
+
+    // ===== آنالیز تصویر =====
+    async function analyzeImage() {
+        if (!selectedFile) return;
+
+        // UI: لودینگ
+        btnAnalyze.disabled = true;
+        loading.classList.add('visible');
+        loadingText.textContent = '⏳ در حال آپلود...';
+        resultSection.classList.remove('visible');
+        hideError();
+
+        try {
+            // ① آپلود تصویر → POST /api/building-images/
+            loadingText.textContent = '📤 آپلود تصویر به سرور...';
+
+            const formData = new FormData();
+            formData.append('image', selectedFile);
+            formData.append('title', selectedFile.name);
+            // building رو خالی نمیذاریم — اولین ساختمان
+            formData.append('building', 1);
+
+            const uploadRes = await fetch(`${API_BASE}/api/building-images/`, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': CSRF_TOKEN,
+                },
+            });
+
+            if (!uploadRes.ok) {
+                const err = await uploadRes.json();
+                throw new Error(JSON.stringify(err));
+            }
+
+            const uploadData = await uploadRes.json();
+            const imageId = uploadData.id;
+
+            // ② Polling: هر 2 ثانیه وضعیت رو چک کن
+            loadingText.textContent = '🤖 مدل ML در حال تحلیل...';
+
+            const result = await pollStatus(imageId);
+
+            // ③ نمایش نتیجه
+            showResult(result);
+
+        } catch (err) {
+            showError(`خطا: ${err.message}`);
+        } finally {
+            btnAnalyze.disabled = false;
+            loading.classList.remove('visible');
+        }
+    }
+
+    // ===== Polling وضعیت =====
+    async function pollStatus(imageId) {
+        const maxAttempts = 30;  // حداکثر 60 ثانیه (30 × 2)
+        let attempts = 0;
+
+        while (attempts < maxAttempts) {
+            attempts++;
+
+            const res = await fetch(`${API_BASE}/api/building-images/${imageId}/status/`, {
+                headers: { 'X-CSRFToken': CSRF_TOKEN },
+            });
+
+            if (!res.ok) throw new Error('خطا در دریافت وضعیت');
+
+            const data = await res.json();
+
+            if (data.status === 'completed') {
+                return data;
+            } else if (data.status === 'failed') {
+                throw new Error(data.result_data?.error || 'پردازش با خطا مواجه شد');
+            }
+
+            // وضعیت هنوز pending/processing — صبر کن
+            loadingText.textContent = `🤖 در حال پردازش... (${attempts * 2} ثانیه)`;
+            await sleep(2000);
+        }
+
+        throw new Error('زمان پردازش طولانی شد — لطفاً دوباره تلاش کنید');
+    }
+
+    // ===== نمایش نتیجه =====
+    function showResult(data) {
+        // نوع ساختمان
+        const className = data.predicted_class;
+        const classFA = CLASS_NAMES_FA[className] || className;
+        const classCss = CLASS_CSS[className] || '';
+
+        document.getElementById('resultClass').innerHTML =
+            `<span class="class-badge ${classCss}">${classFA}</span>`;
+
+        // اطمینان
+        const conf = (data.confidence * 100).toFixed(1);
+        document.getElementById('resultConfidence').textContent = `${conf}%`;
+        document.getElementById('resultConfidence').style.color =
+            conf >= 80 ? '#00b894' : conf >= 50 ? '#ffa500' : '#ff6b81';
+
+        // زمان پردازش
+        const time = data.result_data?.processing_time;
+        document.getElementById('resultTime').textContent =
+            time ? `${time} ثانیه` : '—';
+
+        // نوار احتمالات
+        const probBars = document.getElementById('probBars');
+        probBars.innerHTML = '<div style="margin-bottom:8px;color:#888;font-size:0.85rem;">احتمال هر کلاس:</div>';
+
+        const probs = data.result_data?.all_probabilities || {};
+        const sortedProbs = Object.entries(probs).sort((a, b) => b[1] - a[1]);
+
+        sortedProbs.forEach(([cls, prob], idx) => {
+            const pct = (prob * 100).toFixed(1);
+            const label = CLASS_NAMES_FA[cls] || cls;
+            probBars.innerHTML += `
+                <div class="prob-bar-item">
+                    <div class="prob-bar-label">
+                        <span>${label}</span>
+                        <span>${pct}%</span>
+                    </div>
+                    <div class="prob-bar-track">
+                        <div class="prob-bar-fill ${idx === 0 ? 'top' : ''}"
+                             style="width: ${pct}%"></div>
+                    </div>
+                </div>
+            `;
+        });
+
+        resultSection.classList.add('visible');
+    }
+
+    // ===== ریست =====
+    function resetUI() {
+        selectedFile = null;
+        fileInput.value = '';
+        previewSection.classList.remove('visible');
+        btnAnalyze.classList.remove('visible');
+        resultSection.classList.remove('visible');
+        hideError();
+    }
+
+    // ===== کمکی‌ها =====
+    function showError(msg) {
+        errorMsg.textContent = msg;
+        errorMsg.classList.add('visible');
+    }
+
+    function hideError() {
+        errorMsg.classList.remove('visible');
+    }
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function getCookie(name) {
+        const cookies = document.cookie.split(';');
+        for (let c of cookies) {
+            c = c.trim();
+            if (c.startsWith(name + '=')) {
+                return decodeURIComponent(c.substring(name.length + 1));
+            }
+        }
+        return '';
+    }
+</script>
+
+</body>
+</html>
